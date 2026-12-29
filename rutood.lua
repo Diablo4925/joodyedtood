@@ -8,6 +8,7 @@ local ws = cloneref(game:GetService("Workspace"))
 local uis = cloneref(game:GetService("UserInputService"))
 local rs = cloneref(game:GetService("RunService"))
 local hs = cloneref(game:GetService("HttpService"))
+local ts = cloneref(game:GetService("TweenService"))
 
 local lp = Players.LocalPlayer
 local cam = ws.CurrentCamera
@@ -27,6 +28,8 @@ local alive = true
 local espOn = true
 local friendEspOn = true
 local allyEspOn = true
+local onlyFaOn = false
+local notifyOn = true
 
 local colOther = Color3.fromRGB(235, 90, 90)
 local colFriend = Color3.fromRGB(70, 225, 130)
@@ -71,6 +74,10 @@ local function isFriend(plr)
     return plr ~= nil and friends[plr.UserId] == true
 end
 
+local function isFa(plr)
+    return isAlly(plr) or isFriend(plr)
+end
+
 local function getRole(plr)
     if plr == target then return "target" end
     if isAlly(plr) then return "ally" end
@@ -102,9 +109,78 @@ local espFolder = Instance.new("Folder")
 espFolder.Name = "ESPObjects"
 espFolder.Parent = gui
 
+local notifHolder = Instance.new("Frame")
+notifHolder.Size = UDim2.new(0, 260, 1, -24)
+notifHolder.Position = UDim2.new(1, -274, 0, 12)
+notifHolder.BackgroundTransparency = 1
+notifHolder.Parent = gui
+
+local notifLayout = Instance.new("UIListLayout")
+notifLayout.Padding = UDim.new(0, 6)
+notifLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
+notifLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+notifLayout.SortOrder = Enum.SortOrder.LayoutOrder
+notifLayout.Parent = notifHolder
+
+local notifOrder = 0
+local function pushNotify(text, accent)
+    if not notifyOn or not alive then return end
+    notifOrder += 1
+    local card = Instance.new("Frame")
+    card.LayoutOrder = notifOrder
+    card.Size = UDim2.new(1, 0, 0, 42)
+    card.BackgroundColor3 = Color3.fromRGB(20, 22, 28)
+    card.BackgroundTransparency = 0.08
+    card.BorderSizePixel = 0
+    card.Parent = notifHolder
+    Instance.new("UICorner", card).CornerRadius = UDim.new(0, 8)
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = accent
+    stroke.Thickness = 1.2
+    stroke.Transparency = 0.25
+    stroke.Parent = card
+
+    local bar = Instance.new("Frame")
+    bar.Size = UDim2.new(0, 4, 1, -12)
+    bar.Position = UDim2.new(0, 6, 0, 6)
+    bar.BackgroundColor3 = accent
+    bar.BorderSizePixel = 0
+    bar.Parent = card
+    Instance.new("UICorner", bar).CornerRadius = UDim.new(0, 3)
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, -24, 1, -8)
+    lbl.Position = UDim2.new(0, 16, 0, 4)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = text
+    lbl.TextColor3 = Color3.fromRGB(235, 238, 246)
+    lbl.Font = Enum.Font.GothamMedium
+    lbl.TextSize = 12
+    lbl.TextTruncate = Enum.TextTruncate.AtEnd
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Parent = card
+
+    task.delay(4, function()
+        if not card or not card.Parent then return end
+        local fade = ts:Create(card, TweenInfo.new(0.25), { BackgroundTransparency = 1 })
+        local fadeTxt = ts:Create(lbl, TweenInfo.new(0.25), { TextTransparency = 1 })
+        local fadeBar = ts:Create(bar, TweenInfo.new(0.25), { BackgroundTransparency = 1 })
+        local fadeStr = ts:Create(stroke, TweenInfo.new(0.25), { Transparency = 1 })
+        fade:Play()
+        fadeTxt:Play()
+        fadeBar:Play()
+        fadeStr:Play()
+        fade.Completed:Wait()
+        if card and card.Parent then
+            card:Destroy()
+        end
+    end)
+end
+
 local main = Instance.new("Frame")
-main.Size = UDim2.new(0, 290, 0, 410)
-main.Position = UDim2.new(0, 24, 0.5, -205)
+main.Size = UDim2.new(0, 290, 0, 444)
+main.Position = UDim2.new(0, 24, 0.5, -222)
 main.BackgroundColor3 = Color3.fromRGB(18, 19, 24)
 main.BorderSizePixel = 0
 main.Parent = gui
@@ -182,13 +258,19 @@ status.TextTruncate = Enum.TextTruncate.AtEnd
 status.TextXAlignment = Enum.TextXAlignment.Left
 status.Parent = body
 
-local togglesFrame = Instance.new("Frame")
-togglesFrame.Size = UDim2.new(1, -20, 0, 28)
-togglesFrame.Position = UDim2.new(0, 10, 0, 32)
-togglesFrame.BackgroundTransparency = 1
-togglesFrame.Parent = body
+local togglesFrame1 = Instance.new("Frame")
+togglesFrame1.Size = UDim2.new(1, -20, 0, 28)
+togglesFrame1.Position = UDim2.new(0, 10, 0, 32)
+togglesFrame1.BackgroundTransparency = 1
+togglesFrame1.Parent = body
 
-local function makeToggle(txt, pos, size)
+local togglesFrame2 = Instance.new("Frame")
+togglesFrame2.Size = UDim2.new(1, -20, 0, 28)
+togglesFrame2.Position = UDim2.new(0, 10, 0, 64)
+togglesFrame2.BackgroundTransparency = 1
+togglesFrame2.Parent = body
+
+local function makeToggle(parent, txt, pos, size)
     local b = Instance.new("TextButton")
     b.Size = size
     b.Position = pos
@@ -197,14 +279,17 @@ local function makeToggle(txt, pos, size)
     b.TextColor3 = Color3.fromRGB(255, 255, 255)
     b.Font = Enum.Font.GothamBold
     b.TextSize = 11
-    b.Parent = togglesFrame
+    b.Parent = parent
     Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
     return b
 end
 
-local espBtn = makeToggle("ESP: ON", UDim2.new(0, 0, 0, 0), UDim2.new(0.32, -3, 1, 0))
-local friendBtn = makeToggle("Friends: ON", UDim2.new(0.32, 2, 0, 0), UDim2.new(0.36, -4, 1, 0))
-local allyBtn = makeToggle("Allies: ON", UDim2.new(0.68, 2, 0, 0), UDim2.new(0.32, -2, 1, 0))
+local espBtn = makeToggle(togglesFrame1, "ESP: ON", UDim2.new(0, 0, 0, 0), UDim2.new(0.32, -3, 1, 0))
+local friendBtn = makeToggle(togglesFrame1, "Friends: ON", UDim2.new(0.32, 2, 0, 0), UDim2.new(0.36, -4, 1, 0))
+local allyBtn = makeToggle(togglesFrame1, "Allies: ON", UDim2.new(0.68, 2, 0, 0), UDim2.new(0.32, -2, 1, 0))
+
+local onlyFaBtn = makeToggle(togglesFrame2, "Only F/A: OFF", UDim2.new(0, 0, 0, 0), UDim2.new(0.5, -3, 1, 0))
+local notifyBtn = makeToggle(togglesFrame2, "Notify: ON", UDim2.new(0.5, 3, 0, 0), UDim2.new(0.5, -3, 1, 0))
 
 local function styleToggles()
     espBtn.Text = espOn and "ESP: ON" or "ESP: OFF"
@@ -215,12 +300,18 @@ local function styleToggles()
 
     allyBtn.Text = allyEspOn and "Allies: ON" or "Allies: OFF"
     allyBtn.BackgroundColor3 = allyEspOn and Color3.fromRGB(190, 145, 36) or Color3.fromRGB(40, 43, 55)
+
+    onlyFaBtn.Text = onlyFaOn and "Only F/A: ON" or "Only F/A: OFF"
+    onlyFaBtn.BackgroundColor3 = onlyFaOn and Color3.fromRGB(130, 82, 200) or Color3.fromRGB(40, 43, 55)
+
+    notifyBtn.Text = notifyOn and "Notify: ON" or "Notify: OFF"
+    notifyBtn.BackgroundColor3 = notifyOn and Color3.fromRGB(50, 130, 150) or Color3.fromRGB(40, 43, 55)
 end
 styleToggles()
 
 local search = Instance.new("TextBox")
 search.Size = UDim2.new(1, -20, 0, 30)
-search.Position = UDim2.new(0, 10, 0, 66)
+search.Position = UDim2.new(0, 10, 0, 98)
 search.BackgroundColor3 = Color3.fromRGB(28, 30, 39)
 search.BorderSizePixel = 0
 search.PlaceholderText = "Search player..."
@@ -239,8 +330,8 @@ searchPad.PaddingRight = UDim.new(0, 9)
 searchPad.Parent = search
 
 local list = Instance.new("ScrollingFrame")
-list.Size = UDim2.new(1, -20, 1, -150)
-list.Position = UDim2.new(0, 10, 0, 102)
+list.Size = UDim2.new(1, -20, 1, -182)
+list.Position = UDim2.new(0, 10, 0, 134)
 list.BackgroundColor3 = Color3.fromRGB(22, 24, 31)
 list.BorderSizePixel = 0
 list.ScrollBarThickness = 4
@@ -291,6 +382,7 @@ local function shouldShowEsp(plr)
     if plr == lp then return false end
     if isAlly(plr) then return allyEspOn end
     if isFriend(plr) then return friendEspOn end
+    if onlyFaOn then return false end
     return espOn
 end
 
@@ -376,6 +468,15 @@ local function updateHighlights()
     end
 end
 
+local function applyFilter()
+    local q = search.Text:lower()
+    for plr, row in rows do
+        local passFa = not onlyFaOn or isFa(plr)
+        local passQuery = q == "" or plr.Name:lower():find(q, 1, true) ~= nil or plr.DisplayName:lower():find(q, 1, true) ~= nil
+        row.holder.Visible = passFa and passQuery
+    end
+end
+
 local function updateEspFrame()
     local myChr = lp.Character
     local myRoot = myChr and myChr:FindFirstChild("HumanoidRootPart")
@@ -416,8 +517,18 @@ local function updateEspFrame()
     end
 end
 
-local function checkFriend(plr)
-    if plr == lp or friends[plr.UserId] ~= nil then return end
+local function checkFriend(plr, isNewJoin)
+    if plr == lp then return end
+    if friends[plr.UserId] ~= nil then
+        if isNewJoin and plr.Parent then
+            if isAlly(plr) then
+                pushNotify("[A] " .. plr.DisplayName .. " joined", colAlly)
+            elseif isFriend(plr) then
+                pushNotify("[F] " .. plr.DisplayName .. " joined", colFriend)
+            end
+        end
+        return
+    end
     task.spawn(function()
         local ok, res = pcall(function()
             return lp:IsFriendsWith(plr.UserId)
@@ -425,7 +536,15 @@ local function checkFriend(plr)
         if not alive then return end
         friends[plr.UserId] = ok and res == true or false
         updateRowVisual(plr)
+        applyFilter()
         updateEspFrame()
+        if isNewJoin and plr.Parent then
+            if isAlly(plr) then
+                pushNotify("[A] " .. plr.DisplayName .. " joined", colAlly)
+            elseif isFriend(plr) then
+                pushNotify("[F] " .. plr.DisplayName .. " joined", colFriend)
+            end
+        end
     end)
 end
 
@@ -464,10 +583,10 @@ local function spectate(plr)
     end)
 end
 
-local function getOtherPlayers()
+local function getOtherPlayers(onlyFiltered)
     local res = {}
     for _, plr in Players:GetPlayers() do
-        if plr ~= lp then
+        if plr ~= lp and (not onlyFiltered or not onlyFaOn or isFa(plr)) then
             table.insert(res, plr)
         end
     end
@@ -477,19 +596,7 @@ local function getOtherPlayers()
     return res
 end
 
-local function applyFilter()
-    local q = search.Text:lower()
-    for plr, row in rows do
-        if q == "" then
-            row.holder.Visible = true
-        else
-            local match = plr.Name:lower():find(q, 1, true) or plr.DisplayName:lower():find(q, 1, true)
-            row.holder.Visible = match ~= nil
-        end
-    end
-end
-
-local function addRow(plr)
+local function addRow(plr, isNewJoin)
     if plr == lp or rows[plr] then return end
     local holder = Instance.new("Frame")
     holder.Name = plr.Name:lower()
@@ -539,6 +646,7 @@ local function addRow(plr)
         end
         saveAllies()
         updateRowVisual(plr)
+        applyFilter()
         updateEspFrame()
     end)
 
@@ -551,12 +659,19 @@ local function addRow(plr)
             updateEspFrame()
         end
     end)
-    checkFriend(plr)
+    checkFriend(plr, isNewJoin)
     updateRowVisual(plr)
     applyFilter()
 end
 
 local function removeRow(plr)
+    if plr ~= lp then
+        if isAlly(plr) then
+            pushNotify("[A] " .. plr.DisplayName .. " left", colAlly)
+        elseif isFriend(plr) then
+            pushNotify("[F] " .. plr.DisplayName .. " left", colFriend)
+        end
+    end
     local row = rows[plr]
     if row then
         row.holder:Destroy()
@@ -573,11 +688,13 @@ local function removeRow(plr)
     end
 end
 
-for _, plr in getOtherPlayers() do
-    addRow(plr)
+for _, plr in getOtherPlayers(false) do
+    addRow(plr, false)
 end
 
-table.insert(conns, Players.PlayerAdded:Connect(addRow))
+table.insert(conns, Players.PlayerAdded:Connect(function(plr)
+    addRow(plr, true)
+end))
 table.insert(conns, Players.PlayerRemoving:Connect(removeRow))
 table.insert(conns, search:GetPropertyChangedSignal("Text"):Connect(applyFilter))
 
@@ -599,12 +716,24 @@ table.insert(conns, allyBtn.MouseButton1Click:Connect(function()
     updateEspFrame()
 end))
 
+table.insert(conns, onlyFaBtn.MouseButton1Click:Connect(function()
+    onlyFaOn = not onlyFaOn
+    styleToggles()
+    applyFilter()
+    updateEspFrame()
+end))
+
+table.insert(conns, notifyBtn.MouseButton1Click:Connect(function()
+    notifyOn = not notifyOn
+    styleToggles()
+end))
+
 table.insert(conns, resetBtn.MouseButton1Click:Connect(function()
     spectate(nil)
 end))
 
 local function cycle(dir)
-    local plrs = getOtherPlayers()
+    local plrs = getOtherPlayers(true)
     if #plrs == 0 then
         spectate(nil)
         return
@@ -635,7 +764,7 @@ end))
 table.insert(conns, minBtn.MouseButton1Click:Connect(function()
     minimized = not minimized
     body.Visible = not minimized
-    main.Size = minimized and UDim2.new(0, 290, 0, 36) or UDim2.new(0, 290, 0, 410)
+    main.Size = minimized and UDim2.new(0, 290, 0, 36) or UDim2.new(0, 290, 0, 444)
     minBtn.Text = minimized and "+" or "-"
 end))
 
